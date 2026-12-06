@@ -20,7 +20,7 @@ export default function Cart() {
   const lifetime = useStore((s) => s.lifetime);
   const profile = useStore((s) => s.profile);
   const freeSubs = useStore((s) => s.freeSubs);
-  const useFreeSub = useStore((s) => s.useFreeSub);
+  const claimFreeSub = useStore((s) => s.claimFreeSub);
   const placeOrder = useStore((s) => s.placeOrder);
   const [pickup, setPickup] = useState<Order['pickup']>('pickup');
   const total = cartTotal(cart);
@@ -76,7 +76,7 @@ export default function Cart() {
         {freeSubs > 0 && (
           <Card style={{ backgroundColor: '#FFFBD0' }}>
             <T style={{ fontWeight: '800' }}>{t('stampDone', { n: freeSubs })}</T>
-            <Btn label={t('addFreeSub')} kind="ghost" style={{ marginTop: 8 }} onPress={() => useFreeSub('sw-roasted-chicken')} />
+            <Btn label={t('addFreeSub')} kind="ghost" style={{ marginTop: 8 }} onPress={() => claimFreeSub('sw-roasted-chicken')} />
           </Card>
         )}
 

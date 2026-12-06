@@ -29,7 +29,7 @@ interface State {
   addToCart: (itemId: string, build: Build | null, qty?: number) => void;
   setQty: (key: string, qty: number) => void;
   redeem: (rewardId: string) => boolean;
-  useFreeSub: (itemId: string) => boolean;
+  claimFreeSub: (itemId: string) => boolean;
   toggleFav: (itemId: string) => void;
   claimChallenge: (id: string) => void;
   placeOrder: (pickup: Order['pickup']) => Order | null;
@@ -93,7 +93,7 @@ export const useStore = create<State>()(
         set((s) => ({ points: s.points - r.cost, cart: [...s.cart, line] }));
         return true;
       },
-      useFreeSub: (itemId) => {
+      claimFreeSub: (itemId) => {
         if (get().freeSubs < 1) return false;
         set((s) => ({
           freeSubs: s.freeSubs - 1,

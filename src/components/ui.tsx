@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { memo, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useLang, useT } from '../i18n';
@@ -45,7 +45,7 @@ export const Btn = memo(function Btn({
   accessibilityLabel?: string;
 }) {
   const s = useSharedValue(1);
-  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   const bg = { primary: C.red, yellow: C.yellow, ghost: 'transparent', dark: C.black }[kind];
   const fg = kind === 'yellow' ? C.black : kind === 'ghost' ? C.red : C.white;
   return (
@@ -54,8 +54,8 @@ export const Btn = memo(function Btn({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPressIn={() => (s.value = withSpring(0.95))}
-      onPressOut={() => (s.value = withSpring(1))}
+      onPressIn={() => s.set(withSpring(0.95))}
+      onPressOut={() => s.set(withSpring(1))}
       onPress={() => {
         tap('medium');
         onPress();

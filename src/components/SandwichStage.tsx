@@ -19,7 +19,7 @@ import Svg, { Ellipse, Path } from 'react-native-svg';
 import { ING } from '../data/ingredients';
 import { useT } from '../i18n';
 import type { Build, MenuItem } from '../data/types';
-import { BreadBottom, BreadTop, Bowl, Cheese, Protein, Sauce, Veggie, proteinStyle } from './Layers';
+import { Board, BreadBottom, BreadTop, Bowl, Cheese, Photo, Protein, Sauce, Veggie, breadPhoto, photoRatio, proteinPhoto, proteinStyle } from './Layers';
 
 type Layer = { key: string; h: number; overlap: number; node: (w: number) => React.ReactNode };
 
@@ -51,24 +51,40 @@ const flyOut: EntryExitAnimationFunction = () => {
 
 const reflow = LinearTransition.springify().damping(15).stiffness(180);
 
-function makeLayers(item: MenuItem, b: Build): Layer[] {
+function makeLayers(item: MenuItem, b: Build, w: number): Layer[] {
   const L: Layer[] = [];
   const sandwich = item.kind !== 'salad';
   const bread = b.bread ? ING[b.bread] : null;
-  if (sandwich && bread)
-    L.push({ key: `bb-${bread.id}`, h: 40, overlap: 0, node: (w) => <BreadBottom w={w} h={40} color={bread.color} toasted={b.toasted} grain={bread.id} /> });
+  // Real photo layer when we have one (bread, protein, lettuce), detailed drawing otherwise.
+  const photo = (key: string, k: string, overlap: number, flip?: boolean): Layer => {
+    const h = Math.round(w * photoRatio(k));
+    return { key, h, overlap, node: (lw) => <Photo k={k} w={lw} h={h} flip={flip} /> };
+  };
+  if (sandwich && bread) {
+    const k = breadPhoto(bread.id, false, b.toasted);
+    L.push(k ? photo(`bb-${bread.id}`, k, 2) : { key: `bb-${bread.id}`, h: 40, overlap: 0, node: (lw) => <BreadBottom w={lw} h={40} color={bread.color} toasted={b.toasted} grain={bread.id} /> });
+  }
+  const pk = proteinPhoto(item.id);
   const p = proteinStyle(item.id);
-  if (p) L.push({ key: 'protein', h: 28, overlap: 4, node: (w) => <Protein w={w} h={28} s={p} /> });
-  if (b.extras.includes('xprotein') && p) L.push({ key: 'protein2', h: 24, overlap: 6, node: (w) => <Protein w={w} h={24} s={p} seed={3} /> });
+  if (pk) {
+    L.push(photo('protein', pk, 5));
+    if (b.extras.includes('xprotein')) L.push(photo('protein2', pk, 9, true));
+  } else if (p) {
+    L.push({ key: 'protein', h: 30, overlap: 5, node: (lw) => <Protein w={lw} h={30} s={p} /> });
+    if (b.extras.includes('xprotein')) L.push({ key: 'protein2', h: 24, overlap: 6, node: (lw) => <Protein w={lw} h={24} s={p} seed={3} /> });
+  }
   if (b.cheese) {
     const c = ING[b.cheese].color;
-    L.push({ key: `ch-${b.cheese}`, h: 16, overlap: 6, node: (w) => <Cheese w={w} h={16} color={c} /> });
+    L.push({ key: `ch-${b.cheese}`, h: 18, overlap: 8, node: (lw) => <Cheese w={lw} h={18} color={c} melt={b.toasted} /> });
   }
-  if (b.extras.includes('xcheese')) L.push({ key: 'ch-x', h: 14, overlap: 6, node: (w) => <Cheese w={w} h={14} color="#FFC94A" /> });
-  for (const v of b.veggies) L.push({ key: `v-${v}`, h: 15, overlap: 5, node: (w) => <Veggie w={w} h={15} id={v} /> });
-  for (const s of b.sauces) L.push({ key: `s-${s}`, h: 12, overlap: 6, node: (w) => <Sauce w={w} h={12} id={s} /> });
-  if (sandwich && bread)
-    L.push({ key: `bt-${bread.id}`, h: 56, overlap: 6, node: (w) => <BreadTop w={w} h={56} color={bread.color} toasted={b.toasted} grain={bread.id} /> });
+  if (b.extras.includes('xcheese')) L.push({ key: 'ch-x', h: 14, overlap: 6, node: (lw) => <Cheese w={lw} h={14} color="#FFC94A" melt={b.toasted} /> });
+  for (const v of b.veggies)
+    L.push(v === 'lettuce' ? photo('v-lettuce', 'veg_lettuce', 4) : { key: `v-${v}`, h: 16, overlap: 5, node: (lw) => <Veggie w={lw} h={16} id={v} /> });
+  for (const s of b.sauces) L.push({ key: `s-${s}`, h: 12, overlap: 6, node: (lw) => <Sauce w={lw} h={12} id={s} /> });
+  if (sandwich && bread) {
+    const k = breadPhoto(bread.id, true, b.toasted);
+    L.push(k ? photo(`bt-${bread.id}`, k, 6) : { key: `bt-${bread.id}`, h: 56, overlap: 6, node: (lw) => <BreadTop w={lw} h={56} color={bread.color} toasted={b.toasted} grain={bread.id} /> });
+  }
   return L;
 }
 
@@ -91,7 +107,7 @@ export default function SandwichStage({ item, build, width, height }: { item: Me
   const { t, n } = useT();
   const salad = item.kind === 'salad';
   const w = Math.round(salad ? width * 0.8 : width * 0.88);
-  const layers = useMemo(() => makeLayers(item, build), [item, build]);
+  const layers = useMemo(() => makeLayers(item, build, w), [item, build, w]);
   const stackH = layers.reduce((s, l) => s + l.h - l.overlap, 0);
   const room = height - 60;
 
@@ -133,6 +149,7 @@ export default function SandwichStage({ item, build, width, height }: { item: Me
       { scale: fit.value },
     ],
   }));
+  const boardStyle = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(fit.value, [0.4, 1], [0.7, 1], 'clamp') }] }));
   const shadowStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: interpolate(float.value, [0, 1], [1, 0.92]) * fit.value }, { translateX: ry.value * 1.2 }],
     opacity: interpolate(float.value, [0, 1], [0.28, 0.2]),
@@ -141,6 +158,9 @@ export default function SandwichStage({ item, build, width, height }: { item: Me
   return (
     <GestureDetector gesture={pan}>
       <View style={[styles.stage, { height }]} accessible accessibilityRole="image" accessibilityLabel={t('preview', { name: n(item) })}>
+        <Animated.View pointerEvents="none" style={[styles.board, { transformOrigin: 'bottom' }, boardStyle]}>
+          <Board w={Math.min(width - 8, w + 40)} h={30} />
+        </Animated.View>
         <Animated.View style={[styles.shadow, { width: w }, shadowStyle]} />
         <Animated.View style={[styles.stack, { transformOrigin: 'bottom' }, stackStyle]}>
           {[...layers].reverse().map((l, i) => (
@@ -179,9 +199,12 @@ function Steam() {
 }
 
 const styles = StyleSheet.create({
-  stage: { width: '100%', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 26, overflow: 'hidden' },
+  stage: { width: '100%', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 22, overflow: 'hidden' },
   stack: { alignItems: 'center', justifyContent: 'flex-end' },
-  shadow: { position: 'absolute', bottom: 16, height: 18, borderRadius: 999, backgroundColor: '#000' },
-  bowl: { position: 'absolute', bottom: 18, zIndex: 50 },
+  board: { position: 'absolute', bottom: 2, alignItems: 'center' },
+  shadow: { position: 'absolute', bottom: 18, height: 12, borderRadius: 999, backgroundColor: '#000' },
+  bowl: { position: 'absolute', bottom: 20, zIndex: 50 },
   steam: { position: 'absolute', top: 6 },
 });
+
+LayerView.displayName = 'LayerView';
