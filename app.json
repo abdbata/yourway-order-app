@@ -117,7 +117,8 @@
           "backgroundColor": "#D91F28"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "expo-asset"
     ],
     "experiments": {
       "baseUrl": "/yourway-order-app",

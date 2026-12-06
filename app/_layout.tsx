@@ -1,10 +1,13 @@
+import { Asset } from 'expo-asset';
 import { useFonts } from 'expo-font';
+import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { LAYER_IMG } from '../src/data/layerAssets';
 import { useLang } from '../src/i18n';
 import { C } from '../src/theme';
 
@@ -24,6 +27,16 @@ export default function Root() {
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});
   }, [loaded, error]);
+
+  // Web: warm the cache with the builder's photo layers so the sandwich appears fully
+  // drawn on first open (native apps ship them in the bundle, so no wait there).
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const id = setTimeout(() => {
+      Image.prefetch(Object.values(LAYER_IMG).map((l) => Asset.fromModule(l.src).uri)).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
